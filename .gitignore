@@ -1,0 +1,26 @@
+# Terraform: state and local files (can contain secrets)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Lambda build packages
+*.zip
+
+# Secrets: never commit these
+.env
+*.pem
+*.key
+.aws/
+
+# OS files
+Thumbs.db
+.DS_Store
