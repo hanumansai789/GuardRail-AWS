@@ -27,3 +27,15 @@ variable "availability_zone" {
   type        = string
   default     = "ap-south-1a"
 }
+
+variable "instance_type" {
+  description = "EC2 instance size (free-plan eligible)"
+  type        = string
+  default     = "t3.micro"
+}
+
+variable "root_volume_size_gb" {
+  description = "Size of the EC2 root disk in GB"
+  type        = number
+  default     = 8
+}
