@@ -28,4 +28,7 @@ resource "aws_instance" "app" {
     Name    = "${var.project_name}-app"
     Project = var.project_name
   }
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
