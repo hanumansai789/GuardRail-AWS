@@ -3,6 +3,7 @@
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
 crash.log
 
 # Python
@@ -24,3 +25,4 @@ venv/
 # OS files
 Thumbs.db
 .DS_Store
+*.tfplan

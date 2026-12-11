@@ -1,0 +1,16 @@
+[Unit]
+Description=GuardRail sample application
+After=network.target
+
+[Service]
+User=guardrail
+Environment=APP_HOST=127.0.0.1
+Environment=APP_PORT=8080
+ExecStart=/usr/bin/python3 /opt/guardrail/app.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
