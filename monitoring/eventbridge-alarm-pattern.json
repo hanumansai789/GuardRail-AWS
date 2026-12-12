@@ -1,0 +1,10 @@
+{
+  "source": ["aws.cloudwatch"],
+  "detail-type": ["CloudWatch Alarm State Change"],
+  "detail": {
+    "alarmName": ["guardrail-app-process-down"],
+    "state": {
+      "value": ["ALARM"]
+    }
+  }
+}

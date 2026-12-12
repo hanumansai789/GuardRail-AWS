@@ -1,0 +1,36 @@
+{
+  "version": "0",
+  "source": "aws.cloudwatch",
+  "detail-type": "CloudWatch Alarm State Change",
+  "region": "ap-south-1",
+  "detail": {
+    "alarmName": "guardrail-app-process-down",
+    "state": {
+      "value": "ALARM",
+      "reason": "Threshold Crossed: 2 out of the last 2 datapoints were less than the threshold (1.0).",
+      "timestamp": "2026-12-12T11:47:10.000+0000"
+    },
+    "previousState": { "value": "OK" },
+    "configuration": {
+      "metrics": [
+        {
+          "id": "m1",
+          "metricStat": {
+            "metric": {
+              "namespace": "GuardRail",
+              "name": "procstat_lookup_pid_count",
+              "dimensions": {
+                "InstanceId": "i-0123456789abcdef0",
+                "pattern": "/opt/guardrail/app.py",
+                "pid_finder": "native"
+              }
+            },
+            "period": 60,
+            "stat": "Minimum"
+          },
+          "returnData": true
+        }
+      ]
+    }
+  }
+}
