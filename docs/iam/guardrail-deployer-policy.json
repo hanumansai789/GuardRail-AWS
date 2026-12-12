@@ -1,6 +1,24 @@
 {
   "Version": "2012-10-17",
   "Statement": [
+        {
+      "Sid": "ManageGuardrailAlarms",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutMetricAlarm",
+        "cloudwatch:DeleteAlarms",
+        "cloudwatch:TagResource",
+        "cloudwatch:UntagResource",
+        "cloudwatch:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:cloudwatch:ap-south-1:*:alarm:guardrail-*"
+    },
+    {
+      "Sid": "ReadAlarms",
+      "Effect": "Allow",
+      "Action": "cloudwatch:DescribeAlarms",
+      "Resource": "*"
+    },
     {
       "Sid": "Ec2AndVpcInMumbaiOnly",
       "Effect": "Allow",
