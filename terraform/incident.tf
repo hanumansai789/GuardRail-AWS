@@ -46,6 +46,7 @@ resource "aws_lambda_function" "incident_handler" {
   environment {
     variables = {
       EXPECTED_ALARM = aws_cloudwatch_metric_alarm.app_process_down.alarm_name
+      RUNBOOK_NAME   = aws_ssm_document.restart_app.name
     }
   }
 
