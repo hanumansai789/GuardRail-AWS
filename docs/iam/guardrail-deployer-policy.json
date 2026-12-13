@@ -2,6 +2,34 @@
   "Version": "2012-10-17",
   "Statement": [
         {
+      "Sid": "ManageGuardrailSsmDocuments",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:CreateDocument",
+        "ssm:UpdateDocument",
+        "ssm:UpdateDocumentDefaultVersion",
+        "ssm:DeleteDocument",
+        "ssm:DescribeDocument",
+        "ssm:GetDocument",
+        "ssm:DescribeDocumentPermission",
+        "ssm:AddTagsToResource",
+        "ssm:RemoveTagsFromResource",
+        "ssm:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:ssm:ap-south-1:*:document/guardrail-*"
+    },
+    {
+      "Sid": "ManageIncidentLambdaInlinePolicy",
+      "Effect": "Allow",
+      "Action": [
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:ListRolePolicies"
+      ],
+      "Resource": "arn:aws:iam::*:role/guardrail-incident-*"
+    },
+        {
       "Sid": "ManageGuardrailLambda",
       "Effect": "Allow",
       "Action": [

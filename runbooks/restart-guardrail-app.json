@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.2",
+  "description": "GuardRail: restart the sample app service and check its health",
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "restartAndCheck",
+      "inputs": {
+        "runCommand": [
+          "systemctl restart guardrail-app",
+          "sleep 3",
+          "systemctl is-active guardrail-app",
+          "curl -fsS http://127.0.0.1:8080/health"
+        ]
+      }
+    }
+  ]
+}
