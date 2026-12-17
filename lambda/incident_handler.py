@@ -1,15 +1,18 @@
-"""GuardRail incident handler, step 2: parse the alarm event, decide,
-and ask Systems Manager to restart the app."""
+"""GuardRail incident handler, step 3: decide, restart the app,
+record the incident and send an alert."""
 import json
 import logging
 import os
 import sys
+from datetime import datetime, timezone
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 EXPECTED_ALARM = os.environ.get("EXPECTED_ALARM", "guardrail-app-process-down")
 RUNBOOK_NAME = os.environ.get("RUNBOOK_NAME", "guardrail-restart-app")
+TABLE_NAME = os.environ.get("INCIDENT_TABLE", "guardrail-incidents")
+TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN", "")
 
 
 def dry_run():
@@ -55,6 +58,40 @@ def send_restart_command(instance_id):
     return response["Command"]["CommandId"]
 
 
+def build_record(incident, decision, result, request_id):
+    instance_id = incident["instance_id"] or "unknown"
+    alarm_time = incident["timestamp"] or "unknown"
+    return {
+        "incident_id": instance_id + "#" + alarm_time,
+        "alarm_name": incident["alarm_name"] or "unknown",
+        "instance_id": instance_id,
+        "alarm_time": alarm_time,
+        "decision": decision,
+        "action": result.get("action", "none"),
+        "command_id": result.get("command_id", "none"),
+        "error": result.get("error", "none"),
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "request_id": request_id,
+    }
+
+
+def save_record(record):
+    import boto3
+
+    boto3.resource("dynamodb").Table(TABLE_NAME).put_item(Item=record)
+
+
+def send_alert(record):
+    import boto3
+
+    subject = "GuardRail: " + record["action"] + " on " + record["instance_id"]
+    boto3.client("sns").publish(
+        TopicArn=TOPIC_ARN,
+        Subject=subject[:100],
+        Message=json.dumps(record, indent=2),
+    )
+
+
 def lambda_handler(event, context):
     incident = parse_event(event)
     decision = decide(incident)
@@ -74,6 +111,36 @@ def lambda_handler(event, context):
                 result["error"] = str(exc)
         logger.info("action=%s", result["action"])
 
+    if decision.startswith("ignore"):
+        return result
+
+    request_id = getattr(context, "aws_request_id", "local-test")
+    record = build_record(incident, decision, result, request_id)
+    result["record"] = record
+
+    if dry_run():
+        result["recorded"] = "dry_run_nothing_saved"
+        result["alert"] = "dry_run_nothing_sent"
+        return result
+
+    try:
+        save_record(record)
+        result["recorded"] = "saved"
+    except Exception as exc:
+        logger.error("saving the record failed: %s", exc)
+        result["recorded"] = "save_failed"
+
+    if TOPIC_ARN:
+        try:
+            send_alert(record)
+            result["alert"] = "sent"
+        except Exception as exc:
+            logger.error("sending the alert failed: %s", exc)
+            result["alert"] = "send_failed"
+    else:
+        result["alert"] = "no_topic_configured"
+
+    logger.info("recorded=%s alert=%s", result["recorded"], result["alert"])
     return result
 
 

@@ -45,8 +45,10 @@ resource "aws_lambda_function" "incident_handler" {
 
   environment {
     variables = {
-      EXPECTED_ALARM = aws_cloudwatch_metric_alarm.app_process_down.alarm_name
-      RUNBOOK_NAME   = aws_ssm_document.restart_app.name
+      EXPECTED_ALARM  = aws_cloudwatch_metric_alarm.app_process_down.alarm_name
+      RUNBOOK_NAME    = aws_ssm_document.restart_app.name
+      INCIDENT_TABLE  = aws_dynamodb_table.incidents.name
+      ALERT_TOPIC_ARN = aws_sns_topic.alerts.arn
     }
   }
 
