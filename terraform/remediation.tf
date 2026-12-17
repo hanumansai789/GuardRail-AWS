@@ -30,3 +30,17 @@ resource "aws_iam_role_policy" "incident_lambda_run_restart" {
     ]
   })
 }
+resource "aws_iam_role_policy" "incident_lambda_read_result" {
+  name = "${var.project_name}-read-command-result"
+  role = aws_iam_role.incident_lambda.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "ReadRestartCommandResult"
+      Effect   = "Allow"
+      Action   = "ssm:GetCommandInvocation"
+      Resource = "*"
+    }]
+  })
+}

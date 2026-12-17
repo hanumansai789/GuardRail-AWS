@@ -40,7 +40,7 @@ resource "aws_lambda_function" "incident_handler" {
   handler          = "incident_handler.lambda_handler"
   filename         = data.archive_file.incident_handler.output_path
   source_code_hash = data.archive_file.incident_handler.output_base64sha256
-  timeout          = 10
+  timeout          = 30
   memory_size      = 128
 
   environment {
