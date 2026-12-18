@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ManageGuardrailCloudTrail",
+      "Effect": "Allow",
+      "Action": [
+        "cloudtrail:CreateTrail", "cloudtrail:UpdateTrail", "cloudtrail:DeleteTrail",
+        "cloudtrail:StartLogging", "cloudtrail:StopLogging",
+        "cloudtrail:GetTrail", "cloudtrail:GetTrailStatus",
+        "cloudtrail:GetEventSelectors", "cloudtrail:PutEventSelectors",
+        "cloudtrail:AddTags", "cloudtrail:RemoveTags", "cloudtrail:ListTags"
+      ],
+      "Resource": "arn:aws:cloudtrail:ap-south-1:*:trail/guardrail-*"
+    },
+    {
+      "Sid": "ReadCloudTrailInfo",
+      "Effect": "Allow",
+      "Action": ["cloudtrail:DescribeTrails", "cloudtrail:ListTrails", "cloudtrail:LookupEvents"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ManageGuardrailTrailBucket",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::guardrail-cloudtrail-*",
+        "arn:aws:s3:::guardrail-cloudtrail-*/*"
+      ]
+    }
+  ]
+}
