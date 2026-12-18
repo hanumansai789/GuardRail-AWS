@@ -1,4 +1,4 @@
-"""GuardRail incident handler: decide, restart, verify, record, alert."""
+"""GuardRail incident handler: decide, run the right runbook, verify, record, alert."""
 import json
 import logging
 import os
@@ -8,8 +8,11 @@ from datetime import datetime, timezone
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
-EXPECTED_ALARM = os.environ.get("EXPECTED_ALARM", "guardrail-app-process-down")
-RUNBOOK_NAME = os.environ.get("RUNBOOK_NAME", "guardrail-restart-app")
+# alarm name -> runbook (Systems Manager document) to run
+RUNBOOKS = {
+    "guardrail-app-process-down": os.environ.get("RUNBOOK_NAME", "guardrail-restart-app"),
+    "guardrail-disk-high": os.environ.get("DISK_RUNBOOK_NAME", "guardrail-clean-disk"),
+}
 INCIDENT_TABLE = os.environ.get("INCIDENT_TABLE", "guardrail-incidents")
 ALERT_TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN", "")
 VERIFY_SECONDS = int(os.environ.get("VERIFY_SECONDS", "15"))
@@ -31,22 +34,22 @@ def parse_event(event):
 
 
 def decide(info):
-    if info["alarm_name"] != EXPECTED_ALARM:
+    if info["alarm_name"] not in RUNBOOKS:
         return "ignore_unknown_alarm"
     if info["state"] != "ALARM":
         return "ignore_not_in_alarm"
     if not info["instance_id"]:
         return "reject_missing_instance_id"
-    return "restart_app"
+    return "run_runbook"
 
 
-def send_restart_command(instance_id):
+def send_runbook_command(instance_id, runbook):
     import boto3
 
     ssm = boto3.client("ssm")
     response = ssm.send_command(
         InstanceIds=[instance_id],
-        DocumentName=RUNBOOK_NAME,
+        DocumentName=runbook,
         TimeoutSeconds=60,
     )
     return response["Command"]["CommandId"]
@@ -73,13 +76,14 @@ def verify_command(instance_id, command_id):
     return "verify_timeout_" + status
 
 
-def build_record(info, decision, action, command_id, verify, error, request_id):
+def build_record(info, decision, runbook, action, command_id, verify, error, request_id):
     return {
         "incident_id": f"{info['instance_id']}#{info['alarm_time']}",
         "alarm_name": info["alarm_name"],
         "instance_id": info["instance_id"],
         "alarm_time": info["alarm_time"],
         "decision": decision,
+        "runbook": runbook,
         "action": action,
         "verify": verify,
         "command_id": command_id,
@@ -100,7 +104,7 @@ def send_alert(record):
         return "no_topic_configured"
     import boto3
 
-    subject = f"GuardRail: {record['action']} / {record['verify']} on {record['instance_id']}"[:100]
+    subject = f"GuardRail: {record['alarm_name']} {record['verify']} on {record['instance_id']}"[:100]
     boto3.client("sns").publish(
         TopicArn=ALERT_TOPIC_ARN,
         Subject=subject,
@@ -113,9 +117,10 @@ def lambda_handler(event, context):
     info = parse_event(event)
     decision = decide(info)
     logger.info("incident=%s decision=%s", json.dumps(info), decision)
-    if decision != "restart_app":
+    if decision != "run_runbook":
         return {"decision": decision}
 
+    runbook = RUNBOOKS[info["alarm_name"]]
     dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
     request_id = getattr(context, "aws_request_id", "local-test")
     command_id = "none"
@@ -127,22 +132,22 @@ def lambda_handler(event, context):
         verify = "dry_run_not_checked"
     else:
         try:
-            command_id = send_restart_command(info["instance_id"])
-            action = "restart_command_sent"
+            command_id = send_runbook_command(info["instance_id"], runbook)
+            action = "runbook_command_sent"
         except Exception as exc:
-            action = "restart_failed"
+            action = "runbook_failed"
             error = str(exc)[:200]
-            logger.error("restart command failed: %s", exc)
-        if action == "restart_command_sent":
+            logger.error("runbook command failed: %s", exc)
+        if action == "runbook_command_sent":
             try:
                 verify = verify_command(info["instance_id"], command_id)
             except Exception as exc:
                 verify = "verify_error"
                 error = str(exc)[:200]
                 logger.error("verify failed: %s", exc)
-    logger.info("action=%s verify=%s", action, verify)
+    logger.info("runbook=%s action=%s verify=%s", runbook, action, verify)
 
-    record = build_record(info, decision, action, command_id, verify, error, request_id)
+    record = build_record(info, decision, runbook, action, command_id, verify, error, request_id)
 
     if dry_run:
         recorded = "dry_run_nothing_saved"
@@ -163,6 +168,7 @@ def lambda_handler(event, context):
 
     return {
         "decision": decision,
+        "runbook": runbook,
         "action": action,
         "verify": verify,
         "recorded": recorded,

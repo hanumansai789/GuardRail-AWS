@@ -1,0 +1,27 @@
+{
+  "version": "0",
+  "source": "aws.cloudwatch",
+  "detail-type": "CloudWatch Alarm State Change",
+  "detail": {
+    "alarmName": "guardrail-disk-high",
+    "state": { "value": "ALARM", "timestamp": "2026-12-17T15:00:10.000+0000" },
+    "configuration": {
+      "metrics": [
+        {
+          "metricStat": {
+            "metric": {
+              "namespace": "GuardRail",
+              "name": "disk_used_percent",
+              "dimensions": {
+                "InstanceId": "i-0123456789abcdef0",
+                "device": "nvme0n1p1",
+                "fstype": "xfs",
+                "path": "/"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

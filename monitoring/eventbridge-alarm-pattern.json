@@ -2,7 +2,7 @@
   "source": ["aws.cloudwatch"],
   "detail-type": ["CloudWatch Alarm State Change"],
   "detail": {
-    "alarmName": ["guardrail-app-process-down"],
+    "alarmName": ["guardrail-app-process-down", "guardrail-disk-high"],
     "state": {
       "value": ["ALARM"]
     }
