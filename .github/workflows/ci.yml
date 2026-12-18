@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+
+      - name: Terraform format check
+        working-directory: terraform
+        run: terraform fmt -check -recursive
+
+      - name: Terraform validate (no AWS login)
+        working-directory: terraform
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Check JSON files are valid
+        run: |
+          for f in runbooks/*.json monitoring/*.json tests/*.json docs/iam/*.json; do
+            python3 -m json.tool "$f" > /dev/null && echo "OK $f"
+          done
+
+      - name: Handler dry-run, process alarm
+        run: |
+          out=$(python3 lambda/incident_handler.py tests/sample_alarm_event.json)
+          echo "$out"
+          echo "$out" | grep -q '"runbook": "guardrail-restart-app"'
+
+      - name: Handler dry-run, disk alarm
+        run: |
+          out=$(python3 lambda/incident_handler.py tests/sample_disk_alarm_event.json)
+          echo "$out"
+          echo "$out" | grep -q '"runbook": "guardrail-clean-disk"'
+
+      - name: Secret scan (access key patterns)
+        run: |
+          if grep -rEn "(AKIA|ASIA)[0-9A-Z]{16}" --exclude-dir=.git --exclude-dir=.terraform .; then
+            echo "Possible AWS key found"; exit 1
+          fi
+          echo "No key patterns found"
