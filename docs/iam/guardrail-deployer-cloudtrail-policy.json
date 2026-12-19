@@ -16,7 +16,7 @@
     {
       "Sid": "ReadCloudTrailInfo",
       "Effect": "Allow",
-      "Action": ["cloudtrail:DescribeTrails", "cloudtrail:ListTrails", "cloudtrail:LookupEvents"],
+      "Action": ["cloudtrail:DescribeTrails", "cloudtrail:ListTrails", "cloudtrail:LookupEvents", "cloudtrail:ListPublicKeys"],
       "Resource": "*"
     },
     {
