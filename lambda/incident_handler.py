@@ -11,7 +11,8 @@ logger.setLevel(logging.INFO)
 # alarm name -> runbook (Systems Manager document) to run
 RUNBOOKS = {
     "guardrail-app-process-down": os.environ.get("RUNBOOK_NAME", "guardrail-restart-app"),
-    "guardrail-disk-high": os.environ.get("DISK_RUNBOOK_NAME", "guardrail-clean-disk"),
+    "guardrail-disk-high": os.environ.get("DISK_RUNBOOK_NAME", "guardrail-clean-disk"),
+    "guardrail-memory-high": os.environ.get("MEMORY_RUNBOOK_NAME", "guardrail-relieve-memory"),
 }
 INCIDENT_TABLE = os.environ.get("INCIDENT_TABLE", "guardrail-incidents")
 ALERT_TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN", "")

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "2.2",
+  "description": "GuardRail: restart the app to release memory, then check health and memory use",
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "relieveMemoryAndCheck",
+      "inputs": {
+        "runCommand": [
+          "systemctl restart guardrail-app",
+          "sleep 5",
+          "systemctl is-active guardrail-app",
+          "curl -fsS http://127.0.0.1:8080/health",
+          "free -m",
+          "test $(free | awk '/Mem:/ {printf \"%d\", ($2-$7)*100/$2}') -lt 80"
+        ]
+      }
+    }
+  ]
+}
