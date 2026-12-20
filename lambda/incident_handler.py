@@ -101,7 +101,63 @@ def save_record(record):
     boto3.resource("dynamodb").Table(INCIDENT_TABLE).put_item(Item=record)
 
 
-def send_alert(record):
+def acquire_lock(instance_id, runbook):
+    """Write a short-lived lock; return False if this runbook ran for this instance recently."""
+    import boto3
+    from botocore.exceptions import ClientError
+
+    now = int(time.time())
+    try:
+        boto3.resource("dynamodb").Table(INCIDENT_TABLE).put_item(
+            Item={
+                "incident_id": f"lock#{instance_id}#{runbook}",
+                "expires_at": now + LOCK_SECONDS,
+                "recorded_at": datetime.now(timezone.utc).isoformat(),
+            },
+            ConditionExpression="attribute_not_exists(incident_id) OR expires_at < :now",
+            ExpressionAttributeValues={":now": now},
+        )
+        return True
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise
+
+
+def release_lock(instance_id, runbook):
+    """Expire the lock at once (used when the command could not be sent)."""
+    try:
+        import boto3
+
+        boto3.resource("dynamodb").Table(INCIDENT_TABLE).put_item(
+            Item={
+                "incident_id": f"lock#{instance_id}#{runbook}",
+                "expires_at": 0,
+                "recorded_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+    except Exception as exc:
+        logger.error("release lock failed: %s", exc)
+
+
+def skip_duplicate(info, runbook, request_id):
+    record = build_record(info, "skip_duplicate_recent_run", runbook, "skipped_duplicate", "none", "not_run", "none", request_id)
+    try:
+        save_record(record)
+        recorded = "saved"
+    except Exception as exc:
+        recorded = "save_failed"
+        logger.error("save failed: %s", exc)
+    logger.info("skipped duplicate runbook=%s recorded=%s", runbook, recorded)
+    return {
+        "decision": "skip_duplicate_recent_run",
+        "runbook": runbook,
+        "action": "skipped_duplicate",
+        "verify": "not_run",
+        "recorded": recorded,
+        "alert": "not_sent_duplicate",
+        "record": record,
+    }
     if not ALERT_TOPIC_ARN:
         return "no_topic_configured"
     import boto3

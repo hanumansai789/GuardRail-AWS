@@ -48,6 +48,9 @@ jobs:
           out=$(python3 lambda/incident_handler.py tests/sample_disk_alarm_event.json)
           echo "$out"
           echo "$out" | grep -q '"runbook": "guardrail-clean-disk"'
+      - name: Duplicate-prevention logic test
+        run: python3 tests/test_duplicate.py
+
       - name: Handler dry-run, memory alarm
         run: |
           out=$(python3 lambda/incident_handler.py tests/sample_memory_alarm_event.json)
