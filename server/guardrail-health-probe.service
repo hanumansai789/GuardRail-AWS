@@ -1,0 +1,7 @@
+[Unit]
+Description=GuardRail health probe
+
+[Service]
+Type=oneshot
+User=guardrail
+ExecStart=/opt/guardrail/health_probe.sh
