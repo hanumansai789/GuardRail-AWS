@@ -12,7 +12,7 @@
           "systemctl is-active guardrail-app",
           "curl -fsS http://127.0.0.1:8080/health",
           "free -m",
-          "test $(free | awk '/Mem:/ {printf \"%d\", ($2-$7)*100/$2}') -lt 80"
+          "test $(free | awk '/Mem:/ {printf \"%d\", $3*100/$2}') -lt 65"
         ]
       }
     }
