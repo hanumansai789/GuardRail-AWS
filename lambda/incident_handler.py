@@ -13,6 +13,7 @@ RUNBOOKS = {
     "guardrail-app-process-down": os.environ.get("RUNBOOK_NAME", "guardrail-restart-app"),
     "guardrail-disk-high": os.environ.get("DISK_RUNBOOK_NAME", "guardrail-clean-disk"),
     "guardrail-memory-high": os.environ.get("MEMORY_RUNBOOK_NAME", "guardrail-relieve-memory"),
+    "guardrail-app-unhealthy": os.environ.get("HANG_RUNBOOK_NAME", "guardrail-restart-app"),
 }
 INCIDENT_TABLE = os.environ.get("INCIDENT_TABLE", "guardrail-incidents")
 ALERT_TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN", "")
