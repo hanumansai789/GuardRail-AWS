@@ -4,18 +4,26 @@
 
 GuardRail watches an application running on EC2. When something breaks, it **detects** the problem, **decides** which runbook fits, **fixes** it, **verifies** the fix, **records** the incident and **emails** the owner. Every step leaves an audit trail. All infrastructure is written as code (Terraform), and no human logs in to repair anything.
 
-> Status: working end to end for 2 of 8 planned failure scenarios (process down, disk full). Built as a learning and portfolio project in Mumbai (`ap-south-1`).
+> Status: working end to end for 4 failure scenarios (process down, disk full, memory pressure, hung app). Built as a learning and portfolio project in Mumbai (`ap-south-1`).
 
 ---
+
+## Problem
+Application failures on cloud infrastructure often depend on manual monitoring, investigation and recovery. This causes delayed detection, slow troubleshooting, inconsistent handling and longer downtime.
+
+## Solution
+GuardRail AWS detects EC2 application failures, investigates them, runs approved recovery runbooks, verifies recovery, notifies the team and stores a full audit record.
+
+Workflow: DETECT -> INVESTIGATE -> DECIDE -> REMEDIATE -> VERIFY -> NOTIFY -> AUDIT
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A["EC2 app<br/>+ CloudWatch Agent"] -->|"metrics every 60 s"| B["CloudWatch alarms<br/>process-down, disk-high"]
+    A["EC2 app<br/>+ CloudWatch Agent<br/>+ health probe"] -->|"metrics every 60 s"| B["CloudWatch alarms<br/>process-down, disk-high,<br/>memory-high, app-unhealthy"]
     B -->|"state ALARM"| C["EventBridge rule"]
     C --> D["Lambda incident handler<br/>alarm name to runbook table"]
-    D -->|"Run Command"| E["Systems Manager runbooks<br/>restart-app, clean-disk"]
+    D -->|"Run Command"| E["Systems Manager runbooks<br/>restart-app, clean-disk,<br/>relieve-memory"]
     E --> A
     D -->|"reads command result: VERIFY"| E
     D --> F["DynamoDB<br/>incident record"]
@@ -28,9 +36,9 @@ flowchart LR
 
 | Step | What happens | AWS service |
 |---|---|---|
-| Detect | Agent sends process count and disk usage every 60 s; alarms evaluate 2 periods | CloudWatch Agent and Alarms |
+| Detect | Agent sends process count, disk and memory every 60 s; a probe reports app health every 30 s; alarms evaluate 2 periods | CloudWatch Agent and Alarms |
 | Decide | Lambda maps the alarm name to a runbook; unknown alarms are ignored | EventBridge, Lambda |
-| Remediate | Runbook runs on the instance (restart service, or clean files and caches) | Systems Manager Run Command |
+| Remediate | Runbook runs on the instance (restart service, clean files and caches, or restart to relieve memory) | Systems Manager Run Command |
 | Verify | Lambda reads the command result; the runbook's last command is a health or usage check | Systems Manager |
 | Record | One item per incident (alarm, runbook, action, verify result, command ID, times) | DynamoDB |
 | Notify | Email with the full incident record | SNS |
@@ -39,7 +47,7 @@ flowchart LR
 ## Security choices
 - **No SSH, no public inbound ports.** The security group has no inbound rules; access is through Session Manager.
 - **IMDSv2 required**, encrypted root volume.
-- **Least privilege IAM.** The Lambda role may run only the two GuardRail documents, write one table, publish to one topic and read command results. The Terraform deployer is a limited IAM user (no console, no admin), with CloudTrail permissions in a separate policy.
+- **Least privilege IAM.** The Lambda role may run only the three GuardRail documents, write one table, publish to one topic and read command results. The Terraform deployer is a limited IAM user (no console, no admin), with CloudTrail permissions in a separate policy.
 - **No secrets in the repository.** The alert email address is passed as an environment variable at apply time. CI runs with **no AWS credentials** and scans for key patterns.
 - **Tamper-evident audit log.** CloudTrail log file validation is on, the bucket blocks public access, is encrypted, and accepts writes only from this trail over HTTPS.
 - **Approval before every change.** Every deployment followed: plan, read the plan, explicit approval, apply, verify.
@@ -56,18 +64,22 @@ Times are from real runs (UTC), single run each. **A single run is not an averag
 | 05 | Same, plus verify step | 234 s | `verified_ok` about 245 s after fault | incident record |
 | 06 | **Disk full (4800 MB test file)** | 165 s | `verified_ok` 8.4 s after the alarm; disk back to 23 percent | incident record, email |
 | 07 | Process stopped, retest after per-alarm table | 216 s | `verified_ok` 10.7 s after the alarm | incident record, email |
+| 08 | **Memory pressure (alarm at 65 percent)** | about 170 s | `verified_ok`; app restarted about 7 s after the alarm; memory from 627 MB used back to 212 MB | incident record, email |
+| 09 | **Hung app (process alive, not answering)** | about 105 s | `verified_ok`; app restarted about 6 s after the alarm | incident record, email |
 
-- **Detection** took 164 to 234 s over six process runs (median about 176 s). Most of it is the metric interval plus two evaluation periods, so it dominates total time.
+- **Detection** took 164 to 234 s over six process runs (median about 176 s). Other scenarios, single runs: disk 165 s, memory about 170 s, hung app about 105 s (the hung-app time depends on how the 30 s probe lines up with the alarm one-minute windows). Most of it is the metric interval plus two evaluation periods, so it dominates total time.
 - **Action after the alarm** took about 6 to 11 s from alarm to verified fix.
 - **CloudTrail proof:** the restart command was issued by the Lambda's assumed role (not a person), and its command ID matches the incident record. Log file validation passed for the signed digest files checked so far.
 - Reports for each test are in `docs/test-reports/`.
+- **Memory test:** the first attempt with an 80 percent threshold was not safely reachable on this 913 MB server with no swap, so the alarm uses 65 percent. Details are in the Test 08 report.
 
 ## Repository layout
 ```
-application/   sample app and systemd unit
+application/   sample app (test-only fault switches, off by default)
 lambda/        incident handler (Python 3.12)
-runbooks/      Systems Manager documents (restart-app, clean-disk)
+runbooks/      Systems Manager documents (restart-app, clean-disk, relieve-memory)
 monitoring/    EventBridge pattern
+server/        files that run on the EC2 server (app unit, health probe, agent config, rebuild guide)
 terraform/     all infrastructure
 tests/         sample alarm events
 docs/          architecture, daily notes, test reports, IAM policy copies
@@ -78,6 +90,8 @@ docs/          architecture, daily notes, test reports, IAM policy copies
 ```powershell
 python lambda\incident_handler.py tests\sample_alarm_event.json
 python lambda\incident_handler.py tests\sample_disk_alarm_event.json
+python lambda\incident_handler.py tests\sample_memory_alarm_event.json
+python lambda\incident_handler.py tests\sample_hang_alarm_event.json
 ```
 The handler runs in **dry-run mode** locally: it prints the decision and the record it would save, and sends nothing.
 
@@ -93,18 +107,20 @@ terraform apply "guardrail.tfplan"
 Always read the plan before applying. After the first apply, confirm the SNS subscription from your inbox.
 
 ## Cost
-A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS and CloudTrail (first copy of management events is free). On 19 Dec 2026 the Billing page showed `USD 0.00` for every service while on the AWS Free plan. Tagged `Project = guardrail`. Destroy with `terraform destroy` when finished (this also removes the stored audit logs, because the bucket is created with `force_destroy`).
+A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS and CloudTrail (first copy of management events is free). The health probe adds one custom metric whose cost has not been checked on the Billing page yet. On 19 Dec 2026 the Billing page showed `USD 0.00` for every service while on the AWS Free plan. Tagged `Project = guardrail`. Destroy with `terraform destroy` when finished (this also removes the stored audit logs, because the bucket is created with `force_destroy`).
 
 ## Limitations (honest list)
 - One instance, one region, one run per test; no averages yet.
-- Only 2 of 8 planned scenarios are automated.
+- Only 4 failure scenarios are automated (process down, disk full, memory pressure, hung app); more were planned but left out.
 - Detection time is limited by CloudWatch periods; faster detection would need a shorter agent interval or a different signal.
 - CloudTrail covers management events in Mumbai only (no data events, no multi-region trail).
 - The deployer's S3 permission is `s3:*` on `guardrail-cloudtrail-*` buckets only, a deliberate trade-off to avoid breaking Terraform.
 - CI validates code but does not deploy (a keyless OIDC deploy role is a future step).
+- The server setup is saved as files in `server/` but has not been rebuilt from scratch on a fresh machine.
+- If the process dies, both the process alarm and the health alarm can fire, so the same restart may run twice (a restart is safe to repeat).
 
 ## Roadmap
-More scenarios (memory, hung application), CI with keyless OIDC for plan-only, server setup through user data so the stack rebuilds from scratch, cost report.
+Possible next steps: more scenarios (for example a stopped instance), keyless OIDC for a plan-only CI job, server setup through user data so the stack rebuilds from scratch, a cost report with real Billing numbers.
 
 ## What I learned
 Event-driven design, least-privilege IAM, reading Terraform plans (and stopping when something unexpected appears), measuring instead of guessing, and keeping evidence: logs, records and audit trails.
