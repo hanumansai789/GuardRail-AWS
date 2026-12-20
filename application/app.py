@@ -43,12 +43,27 @@ class Handler(BaseHTTPRequestHandler):
         logging.warning("TEST LEAK: added %s MB, total %s MB", mb, total)
         self._send_json(200, {"leaked_mb_total": total})
 
+    def _hang(self):
+        """Test only: block this single-threaded server for N seconds (max 900)."""
+        import time
+        query = parse_qs(urlparse(self.path).query)
+        try:
+            seconds = int(query.get("seconds", ["60"])[0])
+        except ValueError:
+            seconds = 60
+        seconds = max(0, min(seconds, 900))
+        logging.warning("TEST HANG: blocking for %d seconds", seconds)
+        time.sleep(seconds)
+        self._send_json(200, {"hung_seconds": seconds})
+
     def do_GET(self):
         route = self.path.split("?")[0]
         if route == "/health":
             self._send_json(200, {"status": "ok"})
         elif route == "/":
             self._send_json(200, {"message": "GuardRail sample app is running"})
+        elif route == "/hang" and ENABLE_LEAK:
+            self._hang()
         elif route == "/leak" and ENABLE_LEAK:
             self._leak()
         else:
