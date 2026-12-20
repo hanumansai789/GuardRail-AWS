@@ -48,6 +48,17 @@ jobs:
           out=$(python3 lambda/incident_handler.py tests/sample_disk_alarm_event.json)
           echo "$out"
           echo "$out" | grep -q '"runbook": "guardrail-clean-disk"'
+      - name: Handler dry-run, memory alarm
+        run: |
+          out=$(python3 lambda/incident_handler.py tests/sample_memory_alarm_event.json)
+          echo "$out"
+          echo "$out" | grep -q '"runbook": "guardrail-relieve-memory"'
+
+      - name: Handler dry-run, hung app alarm
+        run: |
+          out=$(python3 lambda/incident_handler.py tests/sample_hang_alarm_event.json)
+          echo "$out"
+          echo "$out" | grep -q '"runbook": "guardrail-restart-app"'
 
       - name: Secret scan (access key patterns)
         run: |
