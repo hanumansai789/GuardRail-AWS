@@ -22,7 +22,7 @@ resource "aws_iam_role_policy" "incident_lambda_run_restart" {
         Sid      = "RunRestartDocumentOnGuardrailServerOnly"
         Effect   = "Allow"
         Action   = "ssm:SendCommand"
-        Resource = [aws_ssm_document.restart_app.arn, aws_ssm_document.clean_disk.arn, aws_instance.app.arn]
+        Resource = [aws_ssm_document.restart_app.arn, aws_ssm_document.clean_disk.arn, aws_ssm_document.relieve_memory.arn, aws_instance.app.arn]
       }
     ]
   })
