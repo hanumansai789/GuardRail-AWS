@@ -66,6 +66,7 @@ Times are from real runs (UTC), single run each. **A single run is not an averag
 | 07 | Process stopped, retest after per-alarm table | 216 s | `verified_ok` 10.7 s after the alarm | incident record, email |
 | 08 | **Memory pressure (alarm at 65 percent)** | about 170 s | `verified_ok`; app restarted about 7 s after the alarm; memory from 627 MB used back to 212 MB | incident record, email |
 | 09 | **Hung app (process alive, not answering)** | about 105 s | `verified_ok`; app restarted about 6 s after the alarm | incident record, email |
+| 10 | **Duplicate alarm (same fix twice within 5 minutes)** | not applicable (events sent from the Lambda console) | second call skipped (`skip_duplicate_recent_run`), one email, one restart | incident record, email, journal |
 
 - **Detection** took 164 to 234 s over six process runs (median about 176 s). Other scenarios, single runs: disk 165 s, memory about 170 s, hung app about 105 s (the hung-app time depends on how the 30 s probe lines up with the alarm one-minute windows). Most of it is the metric interval plus two evaluation periods, so it dominates total time.
 - **Action after the alarm** took about 6 to 11 s from alarm to verified fix.
@@ -117,7 +118,8 @@ A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS
 - The deployer's S3 permission is `s3:*` on `guardrail-cloudtrail-*` buckets only, a deliberate trade-off to avoid breaking Terraform.
 - CI validates code but does not deploy (a keyless OIDC deploy role is a future step).
 - The server setup is saved as files in `server/` but has not been rebuilt from scratch on a fresh machine.
-- If the process dies, both the process alarm and the health alarm can fire, so the same restart may run twice (a restart is safe to repeat).
+- Duplicate runs of the same fix within 5 minutes are skipped by a DynamoDB lock (Test 10). It was tested with events sent from the Lambda console, not two real alarms firing together; the fail-open and lock-release paths were tested locally only. After the 5-minute window the fix runs again, by design.
+- An SQS dead-letter queue is attached to the incident Lambda to catch events it fails to process, but that failure path has not been triggered, so it has never held a message.
 
 ## Roadmap
 Possible next steps: more scenarios (for example a stopped instance), keyless OIDC for a plan-only CI job, server setup through user data so the stack rebuilds from scratch, a cost report with real Billing numbers.

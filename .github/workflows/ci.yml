@@ -50,6 +50,8 @@ jobs:
           echo "$out" | grep -q '"runbook": "guardrail-clean-disk"'
       - name: Duplicate-prevention logic test
         run: python3 tests/test_duplicate.py
+      - name: Required functions test
+        run: python3 tests/test_functions_exist.py
 
       - name: Handler dry-run, memory alarm
         run: |
