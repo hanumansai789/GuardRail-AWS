@@ -11,7 +11,8 @@ logger.setLevel(logging.INFO)
 # alarm name -> runbook (Systems Manager document) to run
 RUNBOOKS = {
     "guardrail-app-process-down": os.environ.get("RUNBOOK_NAME", "guardrail-restart-app"),
-    "guardrail-disk-high": os.environ.get("DISK_RUNBOOK_NAME", "guardrail-clean-disk"),
+    "guardrail-disk-high": os.environ.get("DISK_RUNBOOK_NAME", "guardrail-clean-disk"),
+
     "guardrail-memory-high": os.environ.get("MEMORY_RUNBOOK_NAME", "guardrail-relieve-memory"),
     "guardrail-app-unhealthy": os.environ.get("HANG_RUNBOOK_NAME", "guardrail-restart-app"),
 }
@@ -159,6 +160,20 @@ def skip_duplicate(info, runbook, request_id):
         "alert": "not_sent_duplicate",
         "record": record,
     }
+    if not ALERT_TOPIC_ARN:
+        return "no_topic_configured"
+    import boto3
+
+    subject = f"GuardRail: {record['alarm_name']} {record['verify']} on {record['instance_id']}"[:100]
+    boto3.client("sns").publish(
+        TopicArn=ALERT_TOPIC_ARN,
+        Subject=subject,
+        Message=json.dumps(record, indent=2),
+    )
+    return "sent"
+
+
+def send_alert(record):
     if not ALERT_TOPIC_ARN:
         return "no_topic_configured"
     import boto3
