@@ -18,6 +18,7 @@ RUNBOOKS = {
 INCIDENT_TABLE = os.environ.get("INCIDENT_TABLE", "guardrail-incidents")
 ALERT_TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN", "")
 VERIFY_SECONDS = int(os.environ.get("VERIFY_SECONDS", "15"))
+LOCK_SECONDS = int(os.environ.get("LOCK_SECONDS", "300"))
 
 
 def parse_event(event):
@@ -185,6 +186,15 @@ def lambda_handler(event, context):
     error = "none"
     verify = "not_run"
 
+    if not dry_run:
+        try:
+            got_lock = acquire_lock(info["instance_id"], runbook)
+        except Exception as exc:
+            got_lock = True  # fail open: a lock problem must never block a recovery
+            logger.error("lock check failed, continuing: %s", exc)
+        if not got_lock:
+            return skip_duplicate(info, runbook, request_id)
+
     if dry_run:
         action = "dry_run_no_command_sent"
         verify = "dry_run_not_checked"
@@ -196,6 +206,7 @@ def lambda_handler(event, context):
             action = "runbook_failed"
             error = str(exc)[:200]
             logger.error("runbook command failed: %s", exc)
+            release_lock(info["instance_id"], runbook)
         if action == "runbook_command_sent":
             try:
                 verify = verify_command(info["instance_id"], command_id)
