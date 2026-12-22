@@ -34,3 +34,14 @@ No NAT Gateway, no load balancer, no database server, no public SSH, no data eve
 
 ## Ending the project
 Everything is code, so `terraform destroy` removes the stack (including stored audit logs). Plan: destroy before the Free plan ends on 3 Jan 2027, after the final evidence is saved. This needs a fresh, explicit approval at that time.
+
+## Update 22 Dec 2026
+
+- Free Plan page: 153.36 credits and 14 days left. Earlier readings: 159 credits (17 Dec) and 155 (20 Dec). Credits are not a straight countdown (they were higher on 17 Dec than on 12 Dec), so no daily cost is calculated from them.
+- Billing page showed USD 0.00 for every service on 19 Dec; usage is paid from credits. It was not re-read on 22 Dec.
+- The server (t3.micro) has been running since 10 Dec by choice. It stops costing anything only after terraform destroy, which needs a fresh approval and is planned before the plan ends on 3 Jan 2027.
+- Public IPv4: the instance has one public IPv4 address. It sits in a public subnet so the Systems Manager agent can reach AWS without a NAT Gateway. The security group has no inbound rules; access is only through Session Manager.
+- AWS says the Free Tier includes 750 hours per month of public IPv4 address use (listed as 12 month free) and charges 0.005 US dollars per address per hour beyond that. One always-on server is about 744 hours in a 31-day month. Whether the newer credit-based Free Plan follows the same allowance is NOT confirmed. If no allowance applied, one address would cost about 3.72 US dollars for a 31-day month at that price.
+- Added since the first version of this report: an SQS dead-letter queue. AWS lists 1 million free SQS requests per month for every customer; this project's use is far below that.
+- Still not confirmed: the free allowance for CloudWatch custom metrics (agent metrics and the app_health probe), and CloudTrail storage in S3.
+- Source: AWS What's New, February 2024, "AWS Free Tier now includes 750 hours of free Public IPv4 addresses" (aws.amazon.com/about-aws/whats-new/2024/02/aws-free-tier-750-hours-free-public-ipv4-addresses/).

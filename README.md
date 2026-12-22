@@ -45,7 +45,7 @@ flowchart LR
 | Audit | API calls recorded; logs validated with signed digest files | CloudTrail, S3 |
 
 ## Security choices
-- **No SSH, no public inbound ports.** The security group has no inbound rules; access is through Session Manager.
+- **No SSH, no public inbound ports.** The security group has no inbound rules; access is through Session Manager. The server does have a public IPv4 address (public subnet, so Systems Manager works without a NAT Gateway), but with no inbound rules nothing from the internet can connect to it.
 - **IMDSv2 required**, encrypted root volume.
 - **Least privilege IAM.** The Lambda role may run only the three GuardRail documents, write one table, publish to one topic and read command results. The Terraform deployer is a limited IAM user (no console, no admin), with CloudTrail permissions in a separate policy.
 - **No secrets in the repository.** The alert email address is passed as an environment variable at apply time. CI runs with **no AWS credentials** and scans for key patterns.
