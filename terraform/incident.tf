@@ -43,6 +43,10 @@ resource "aws_lambda_function" "incident_handler" {
   timeout          = 30
   memory_size      = 128
 
+  dead_letter_config {
+    target_arn = aws_sqs_queue.incident_dlq.arn
+  }
+
   environment {
     variables = {
       EXPECTED_ALARM  = aws_cloudwatch_metric_alarm.app_process_down.alarm_name
@@ -55,6 +59,7 @@ resource "aws_lambda_function" "incident_handler" {
   depends_on = [
     aws_cloudwatch_log_group.incident_lambda,
     aws_iam_role_policy_attachment.incident_lambda_logs,
+    aws_iam_role_policy.incident_lambda_dlq,
   ]
 
   tags = { Project = var.project_name }
