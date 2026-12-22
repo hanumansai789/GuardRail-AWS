@@ -26,8 +26,9 @@ flowchart LR
     D -->|"Run Command"| E["Systems Manager runbooks<br/>restart-app, clean-disk,<br/>relieve-memory"]
     E --> A
     D -->|"reads command result: VERIFY"| E
-    D --> F["DynamoDB<br/>incident record"]
+    D -->|"takes a 5-minute lock, skips duplicates"| F["DynamoDB<br/>incident record + duplicate lock"]
     D --> G["SNS email alert"]
+    D -.->|"events it cannot process"| Q["SQS dead-letter queue"]
     H["CloudTrail trail<br/>log file validation"] --> I["Private encrypted S3 bucket"]
     J["GitHub Actions CI<br/>no AWS keys"] -.->|"fmt, validate, dry-run, secret scan"| K["Git repository"]
 ```
@@ -38,6 +39,7 @@ flowchart LR
 |---|---|---|
 | Detect | Agent sends process count, disk and memory every 60 s; a probe reports app health every 30 s; alarms evaluate 2 periods | CloudWatch Agent and Alarms |
 | Decide | Lambda maps the alarm name to a runbook; unknown alarms are ignored | EventBridge, Lambda |
+| Guard | Before running, Lambda takes a 5-minute lock per instance and runbook in DynamoDB; a second alarm for the same fix is skipped and recorded (if the lock check fails, recovery still runs) | DynamoDB |
 | Remediate | Runbook runs on the instance (restart service, clean files and caches, or restart to relieve memory) | Systems Manager Run Command |
 | Verify | Lambda reads the command result; the runbook's last command is a health or usage check | Systems Manager |
 | Record | One item per incident (alarm, runbook, action, verify result, command ID, times) | DynamoDB |
@@ -47,7 +49,7 @@ flowchart LR
 ## Security choices
 - **No SSH, no public inbound ports.** The security group has no inbound rules; access is through Session Manager. The server does have a public IPv4 address (public subnet, so Systems Manager works without a NAT Gateway), but with no inbound rules nothing from the internet can connect to it.
 - **IMDSv2 required**, encrypted root volume.
-- **Least privilege IAM.** The Lambda role may run only the three GuardRail documents, write one table, publish to one topic and read command results. The Terraform deployer is a limited IAM user (no console, no admin), with CloudTrail permissions in a separate policy.
+- **Least privilege IAM.** The Lambda role may run only the three GuardRail documents, write one table, publish to one topic, send failed events to one queue and read command results. The Terraform deployer is a limited IAM user (no console, no admin), with CloudTrail and SQS permissions in separate policies.
 - **No secrets in the repository.** The alert email address is passed as an environment variable at apply time. CI runs with **no AWS credentials** and scans for key patterns.
 - **Tamper-evident audit log.** CloudTrail log file validation is on, the bucket blocks public access, is encrypted, and accepts writes only from this trail over HTTPS.
 - **Approval before every change.** Every deployment followed: plan, read the plan, explicit approval, apply, verify.
@@ -82,7 +84,7 @@ runbooks/      Systems Manager documents (restart-app, clean-disk, relieve-memor
 monitoring/    EventBridge pattern
 server/        files that run on the EC2 server (app unit, health probe, agent config, rebuild guide)
 terraform/     all infrastructure
-tests/         sample alarm events
+tests/         sample alarm events and local tests (duplicate lock, required functions)
 docs/          architecture, daily notes, test reports, IAM policy copies
 .github/       CI workflow
 ```
@@ -93,8 +95,10 @@ python lambda\incident_handler.py tests\sample_alarm_event.json
 python lambda\incident_handler.py tests\sample_disk_alarm_event.json
 python lambda\incident_handler.py tests\sample_memory_alarm_event.json
 python lambda\incident_handler.py tests\sample_hang_alarm_event.json
+python tests\test_duplicate.py
+python tests\test_functions_exist.py
 ```
-The handler runs in **dry-run mode** locally: it prints the decision and the record it would save, and sends nothing.
+The handler runs in **dry-run mode** locally: it prints the decision and the record it would save, and sends nothing. The two test scripts also need no AWS: `test_duplicate.py` checks the duplicate lock with a fake AWS client, and `test_functions_exist.py` checks that every required function exists.
 
 ## Deploy (needs your own AWS account)
 ```powershell
@@ -108,7 +112,7 @@ terraform apply "guardrail.tfplan"
 Always read the plan before applying. After the first apply, confirm the SNS subscription from your inbox.
 
 ## Cost
-A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS and CloudTrail (first copy of management events is free). The health probe adds one custom metric whose cost has not been checked on the Billing page yet. On 19 Dec 2026 the Billing page showed `USD 0.00` for every service while on the AWS Free plan. Tagged `Project = guardrail`. Destroy with `terraform destroy` when finished (this also removes the stored audit logs, because the bucket is created with `force_destroy`).
+A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS, one SQS dead-letter queue and CloudTrail (first copy of management events is free). The health probe adds one custom metric whose cost has not been checked on the Billing page yet. On 19 Dec 2026 the Billing page showed `USD 0.00` for every service while on the AWS Free plan. The instance has one public IPv4 address; whether the free allowance covers it on this plan is not confirmed. Readings and caveats are in `docs/cost-report.md`. Tagged `Project = guardrail`. Destroy with `terraform destroy` when finished (this also removes the stored audit logs, because the bucket is created with `force_destroy`).
 
 ## Limitations (honest list)
 - One instance, one region, one run per test; no averages yet.
@@ -122,7 +126,7 @@ A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS
 - An SQS dead-letter queue is attached to the incident Lambda to catch events it fails to process, but that failure path has not been triggered, so it has never held a message.
 
 ## Roadmap
-Possible next steps: more scenarios (for example a stopped instance), keyless OIDC for a plan-only CI job, server setup through user data so the stack rebuilds from scratch, a cost report with real Billing numbers.
+Possible next steps: more scenarios (for example a stopped instance), keyless OIDC for a plan-only CI job, server setup through user data so the stack rebuilds from scratch, firing two real alarms at once to test the duplicate lock, and safely triggering the dead-letter queue path.
 
 ## What I learned
-Event-driven design, least-privilege IAM, reading Terraform plans (and stopping when something unexpected appears), measuring instead of guessing, and keeping evidence: logs, records and audit trails.
+Event-driven design, least-privilege IAM, reading Terraform plans (and stopping when something unexpected appears), measuring instead of guessing, and keeping evidence: logs, records and audit trails. A real-AWS test also found a bug the local tests missed (a function deleted by an earlier patch, so alert e-mails failed), which led me to add a test that checks every required function exists.
