@@ -46,6 +46,8 @@ flowchart LR
 | Notify | Email with the full incident record | SNS |
 | Audit | API calls recorded; logs validated with signed digest files | CloudTrail, S3 |
 
+*Guard* is a safety check inside DECIDE. *Record* (the incident item) and *Audit* (the CloudTrail trail) together make up the AUDIT step. INVESTIGATE is kept light: the Lambda reads the alarm details (alarm name and instance) before it chooses a runbook; it does not run diagnostic commands.
+
 ## Security choices
 - **No SSH, no public inbound ports.** The security group has no inbound rules; access is through Session Manager. The server does have a public IPv4 address (public subnet, so Systems Manager works without a NAT Gateway), but with no inbound rules nothing from the internet can connect to it.
 - **IMDSv2 required**, encrypted root volume.
@@ -98,12 +100,12 @@ docs/          architecture, daily notes, test reports, IAM policy copies
 
 ## Try it safely (no AWS needed)
 ```powershell
-python lambda\incident_handler.py tests\sample_alarm_event.json
-python lambda\incident_handler.py tests\sample_disk_alarm_event.json
-python lambda\incident_handler.py tests\sample_memory_alarm_event.json
-python lambda\incident_handler.py tests\sample_hang_alarm_event.json
-python tests\test_duplicate.py
-python tests\test_functions_exist.py
+python lambda/incident_handler.py tests/sample_alarm_event.json
+python lambda/incident_handler.py tests/sample_disk_alarm_event.json
+python lambda/incident_handler.py tests/sample_memory_alarm_event.json
+python lambda/incident_handler.py tests/sample_hang_alarm_event.json
+python tests/test_duplicate.py
+python tests/test_functions_exist.py
 ```
 The handler runs in **dry-run mode** locally: it prints the decision and the record it would save, and sends nothing. The two test scripts also need no AWS: `test_duplicate.py` checks the duplicate lock with a fake AWS client, and `test_functions_exist.py` checks that every required function exists.
 
@@ -124,6 +126,7 @@ A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS
 ## Limitations (honest list)
 - One instance, one region, one run per test; no averages yet.
 - Only 4 failure scenarios are automated (process down, disk full, memory pressure, hung app); more were planned but left out.
+- Investigation is light: the Lambda reads the alarm details and picks a runbook by alarm name; it does not run diagnostic commands first.
 - Detection time is limited by CloudWatch periods; faster detection would need a shorter agent interval or a different signal.
 - CloudTrail covers management events in Mumbai only (no data events, no multi-region trail).
 - The deployer's S3 permission is `s3:*` on `guardrail-cloudtrail-*` buckets only, a deliberate trade-off to avoid breaking Terraform.
@@ -137,3 +140,6 @@ Possible next steps: more scenarios (for example a stopped instance), keyless OI
 
 ## What I learned
 Event-driven design, least-privilege IAM, reading Terraform plans (and stopping when something unexpected appears), measuring instead of guessing, and keeping evidence: logs, records and audit trails. A real-AWS test also found a bug the local tests missed (a function deleted by an earlier patch, so alert e-mails failed), which led me to add a test that checks every required function exists.
+
+## License
+MIT. See the `LICENSE` file.
