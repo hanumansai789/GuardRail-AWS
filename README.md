@@ -76,6 +76,13 @@ Times are from real runs (UTC), single run each. **A single run is not an averag
 - Reports for each test are in `docs/test-reports/`.
 - **Memory test:** the first attempt with an 80 percent threshold was not safely reachable on this 913 MB server with no swap, so the alarm uses 65 percent. Details are in the Test 08 report.
 
+## Evidence screenshots
+Images are cropped and redacted: no account number, e-mail address or instance ID.
+
+![The four GuardRail alarms in CloudWatch, all OK](docs/screenshots/alarms-ok.png)
+
+![Incident e-mail received after an automatic restart (Test 10)](docs/screenshots/alert-email.png)
+
 ## Repository layout
 ```
 application/   sample app (test-only fault switches, off by default)
