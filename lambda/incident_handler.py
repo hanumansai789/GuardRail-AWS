@@ -160,17 +160,6 @@ def skip_duplicate(info, runbook, request_id):
         "alert": "not_sent_duplicate",
         "record": record,
     }
-    if not ALERT_TOPIC_ARN:
-        return "no_topic_configured"
-    import boto3
-
-    subject = f"GuardRail: {record['alarm_name']} {record['verify']} on {record['instance_id']}"[:100]
-    boto3.client("sns").publish(
-        TopicArn=ALERT_TOPIC_ARN,
-        Subject=subject,
-        Message=json.dumps(record, indent=2),
-    )
-    return "sent"
 
 
 def send_alert(record):
