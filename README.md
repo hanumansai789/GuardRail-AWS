@@ -73,7 +73,7 @@ Times are from real runs (UTC), single run each. **A single run is not an averag
 | 10 | **Duplicate alarm (same fix twice within 5 minutes)** | not applicable (events sent from the Lambda console) | second call skipped (`skip_duplicate_recent_run`), one email, one restart | incident record, email, journal |
 
 - **Detection** took 164 to 234 s over six process runs (median about 176 s). Other scenarios, single runs: disk 165 s, memory about 170 s, hung app about 105 s (the hung-app time depends on how the 30 s probe lines up with the alarm one-minute windows). Most of it is the metric interval plus two evaluation periods, so it dominates total time.
-- **Action after the alarm** took about 6 to 11 s from alarm to verified fix.
+- **Action after the alarm** took about 8 to 13 s from alarm to verified and recorded fix (single runs, tests 05 to 09).
 - **CloudTrail proof:** the restart command was issued by the Lambda's assumed role (not a person), and its command ID matches the incident record. Log file validation passed for the signed digest files checked so far.
 - Reports for each test are in `docs/test-reports/`.
 - **Memory test:** the first attempt with an 80 percent threshold was not safely reachable on this 913 MB server with no swap, so the alarm uses 65 percent. Details are in the Test 08 report.

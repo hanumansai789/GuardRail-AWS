@@ -47,7 +47,7 @@
 
 **Why does the cleanup runbook decide success with its last command?** Run Command reports the exit code of the script. The last command (`test usage -lt 80`) fails if the disk is still 80 percent or more, so the Lambda's verify step reads `Failed`, and the email says `verify_failed`. A human is alerted.
 
-**Why a detection delay of about 3 minutes?** The agent sends a metric every 60 s and the alarm needs 2 periods of 60 s. The Lambda part is about 6 to 11 s. So detection is about 95 percent of the total time.
+**Why a detection delay of about 3 minutes?** The agent sends a metric every 60 s and the alarm needs 2 periods of 60 s. The Lambda part is about 7 to 11 s (tests 03 to 07). So detection is about 95 percent of the total time.
 
 **What does CloudTrail prove?** It records the *identity* (here an assumed role issued to a Lambda), the API (`SendCommand`) and the exact time. Matching it with the incident record's `command_id` and the systemd journal gives three independent proofs.
 
