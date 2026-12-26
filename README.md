@@ -118,7 +118,7 @@ terraform init
 terraform plan "-out=guardrail.tfplan"
 terraform apply "guardrail.tfplan"
 ```
-Always read the plan before applying. After the first apply, confirm the SNS subscription from your inbox.
+Always read the plan before applying. After the first apply, confirm the SNS subscription from your inbox. Then set up the server with the steps in `server/README.md` (through Session Manager); until then the alarms stay in INSUFFICIENT_DATA.
 
 ## Cost
 A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS, one SQS dead-letter queue and CloudTrail (first copy of management events is free). The health probe adds one custom metric whose cost has not been checked on the Billing page yet. On 19 Dec 2026 the Billing page showed `USD 0.00` for every service while on the AWS Free plan. The instance has one public IPv4 address; whether the free allowance covers it on this plan is not confirmed. Readings and caveats are in `docs/cost-report.md`. Tagged `Project = guardrail`. Destroy with `terraform destroy` when finished (this also removes the stored audit logs, because the bucket is created with `force_destroy`).
@@ -134,6 +134,8 @@ A t3.micro instance, a few alarms, one small Lambda, a small DynamoDB table, SNS
 - The server setup is saved as files in `server/` but has not been rebuilt from scratch on a fresh machine.
 - Duplicate runs of the same fix within 5 minutes are skipped by a DynamoDB lock (Test 10). It was tested with events sent from the Lambda console, not two real alarms firing together; the fail-open and lock-release paths were tested locally only. After the 5-minute window the fix runs again, by design.
 - An SQS dead-letter queue is attached to the incident Lambda to catch events it fails to process, but that failure path has not been triggered, so it has never held a message.
+- The process-down tests stop the service on purpose with `systemctl stop`. The unit has `Restart=always`, so a real crash would be restarted by systemd within about 3 s, before the alarm fires. GuardRail adds value for stopped services (by a person or a failed deploy), hangs, memory and disk problems, and the audit trail.
+- The disk runbook removes only a fixed test folder and the package cache.
 
 ## Roadmap
 Possible next steps: more scenarios (for example a stopped instance), keyless OIDC for a plan-only CI job, server setup through user data so the stack rebuilds from scratch, firing two real alarms at once to test the duplicate lock, and safely triggering the dead-letter queue path.
