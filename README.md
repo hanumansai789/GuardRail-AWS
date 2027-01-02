@@ -4,7 +4,7 @@
 
 GuardRail watches an application running on EC2. When something breaks, it **detects** the problem, **decides** which runbook fits, **fixes** it, **verifies** the fix, **records** the incident and **emails** the owner. Every step leaves an audit trail. All infrastructure is written as code (Terraform), and no human logs in to repair anything.
 
-> Status: working end to end for 4 failure scenarios (process down, disk full, memory pressure, hung app). Built as a learning and portfolio project in Mumbai (`ap-south-1`).
+> Status: working end to end for 4 failure scenarios (process down, disk full, memory pressure, hung app). Built as a learning and portfolio project in Mumbai (`ap-south-1`). The AWS stack was destroyed on 2 Jan 2027 to stop costs; the evidence is in `docs/`.
 
 ---
 

@@ -45,3 +45,11 @@ Everything is code, so `terraform destroy` removes the stack (including stored a
 - Added since the first version of this report: an SQS dead-letter queue. AWS lists 1 million free SQS requests per month for every customer; this project's use is far below that.
 - Still not confirmed: the free allowance for CloudWatch custom metrics (agent metrics and the app_health probe), and CloudTrail storage in S3.
 - Source: AWS What's New, February 2024, "AWS Free Tier now includes 750 hours of free Public IPv4 addresses" (aws.amazon.com/about-aws/whats-new/2024/02/aws-free-tier-750-hours-free-public-ipv4-addresses/).
+
+## Final update 2 Jan 2027
+
+- The stack was destroyed on 2 Jan 2027 with `terraform destroy` (a saved plan of 41 resources, approved before the apply).
+- Checks afterwards: `terraform state list` printed nothing, no `guardrail-` alarms remain, the instance shows `terminated`, and no SQS queues are listed. The deployer user is not allowed to list DynamoDB tables, so the table was not checked directly; Terraform's empty state covers it.
+- Left behind on purpose: the deployer IAM user and its three policies (created by hand, not by Terraform).
+- Stored audit logs and incident records were deleted with the stack (the bucket was created with `force_destroy`).
+- The Billing page and Free Plan credits were not re-read after the destroy yet.
